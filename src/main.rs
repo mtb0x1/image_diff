@@ -1,6 +1,6 @@
 use clap::Parser;
 use image::ImageReader;
-use image_diff::{mse, psnr, ImageDiffError};
+use image_diff::{mse, mse_similarity, psnr, psnr_similarity, ImageDiffError};
 use libc::{mmap, munmap, MAP_PRIVATE, PROT_READ};
 use std::io::Cursor;
 use std::os::unix::io::AsRawFd;
@@ -107,7 +107,10 @@ fn main() {
 
     if cli.mse {
         match mse(&pixels_a, &pixels_b) {
-            Ok(v) => println!("MSE  = {v:.6}"),
+            Ok(v) => {
+                let sim = mse_similarity(v);
+                println!("MSE  = {:.6} (similarity: {:.4})", v, sim);
+            }
             Err(ImageDiffError::DimensionMismatch { expected, found }) => {
                 eprintln!("error: dimension mismatch ({expected} vs {found} bytes)");
                 process::exit(1);
@@ -121,8 +124,13 @@ fn main() {
 
     if cli.psnr {
         match psnr(&pixels_a, &pixels_b) {
-            Ok(v) if v.is_infinite() => println!("PSNR = ∞  (identical images)"),
-            Ok(v) => println!("PSNR = {v:.4} dB"),
+            Ok(v) if v.is_infinite() => {
+                println!("PSNR = ∞  (similarity: 1.0000) (identical images)")
+            }
+            Ok(v) => {
+                let sim = psnr_similarity(v);
+                println!("PSNR = {:.4} dB (similarity: {:.4})", v, sim);
+            }
             Err(ImageDiffError::DimensionMismatch { expected, found }) => {
                 eprintln!("error: dimension mismatch ({expected} vs {found} bytes)");
                 process::exit(1);

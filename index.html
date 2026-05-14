@@ -122,10 +122,10 @@ computeBtn.addEventListener('click', async () => {
     try {
         const mse = computeMSE(pixelsA, pixelsB);
         const psnr = computePSNR(pixelsA, pixelsB);
-
+        //console.log(mse.value,mse.similarity);
         const lines = [
-            `MSE  = ${mse.toFixed(6)}`,
-            `PSNR = ${Number.isFinite(psnr) ? psnr.toFixed(4) + ' dB' : '\u221e  (identical images)'}`,
+            `MSE  = ${mse.value.toFixed(6)}, similarity = ${mse.similarity.toFixed(6)}`,
+            `PSNR = ${Number.isFinite(psnr.value) ? psnr.value.toFixed(4) + ' dB' : '\u221e  (identical images)'}, similarity = ${psnr.similarity.toFixed(6)}`,
         ];
         resultsEl.innerHTML = lines.join('<br>');
     } catch (e) {
