@@ -1,0 +1,5 @@
+---
+source: tests/metrics.rs
+expression: output
+---
+MSE  = 65025.000000

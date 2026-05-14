@@ -1,3 +1,136 @@
+use clap::Parser;
+use image::ImageReader;
+use image_diff::{mse, psnr, ImageDiffError};
+use libc::{mmap, munmap, MAP_PRIVATE, PROT_READ};
+use std::io::Cursor;
+use std::os::unix::io::AsRawFd;
+use std::path::PathBuf;
+use std::process;
+
+#[derive(Parser, Debug)]
+#[command(author, version, about, long_about = None)]
+struct Cli {
+    image_a: PathBuf,
+    image_b: PathBuf,
+    #[arg(long)]
+    mse: bool,
+    #[arg(long)]
+    psnr: bool,
+}
+
+// Memory-mapped file handle using raw libc mmap.
+// We use this instead of std::fs::read to let the kernel
+// manage page-cache residency and avoid an extra copy
+// through userspace buffers for large images.
+struct MmapFile {
+    ptr: *mut libc::c_void,
+    len: usize,
+}
+
+impl MmapFile {
+    fn open(path: &PathBuf) -> Result<Self, String> {
+        let file = std::fs::File::open(path)
+            .map_err(|e| format!("cannot open {}: {e}", path.display()))?;
+
+        let len = file
+            .metadata()
+            .map_err(|e| format!("cannot get metadata for {}: {e}", path.display()))?
+            .len() as usize;
+
+        if len == 0 {
+            return Err(format!("{} is empty", path.display()));
+        }
+
+        let ptr = unsafe {
+            mmap(
+                std::ptr::null_mut(),
+                len,
+                PROT_READ,
+                MAP_PRIVATE,
+                file.as_raw_fd(),
+                0,
+            )
+        };
+
+        if ptr == libc::MAP_FAILED {
+            return Err(format!(
+                "cannot mmap {}: {}",
+                path.display(),
+                std::io::Error::last_os_error()
+            ));
+        }
+
+        Ok(MmapFile { ptr, len })
+    }
+
+    fn as_slice(&self) -> &[u8] {
+        unsafe { std::slice::from_raw_parts(self.ptr as *const u8, self.len) }
+    }
+}
+
+impl Drop for MmapFile {
+    fn drop(&mut self) {
+        unsafe {
+            munmap(self.ptr, self.len);
+        }
+    }
+}
+
+fn load_pixels(path: &PathBuf) -> Result<Vec<u8>, String> {
+    let mmap = MmapFile::open(path)?;
+    let img = ImageReader::new(Cursor::new(mmap.as_slice()))
+        .with_guessed_format()
+        .map_err(|e| format!("cannot determine format for {}: {e}", path.display()))?
+        .decode()
+        .map_err(|e| format!("cannot decode {}: {e}", path.display()))?;
+
+    Ok(img.into_rgba8().into_raw())
+}
+
 fn main() {
-    println!("Hello, world!");
+    let cli = Cli::parse();
+
+    if !cli.mse && !cli.psnr {
+        eprintln!("error: specify at least one of --mse or --psnr");
+        process::exit(1);
+    }
+
+    let pixels_a = load_pixels(&cli.image_a).unwrap_or_else(|e| {
+        eprintln!("error: {e}");
+        process::exit(1);
+    });
+
+    let pixels_b = load_pixels(&cli.image_b).unwrap_or_else(|e| {
+        eprintln!("error: {e}");
+        process::exit(1);
+    });
+
+    if cli.mse {
+        match mse(&pixels_a, &pixels_b) {
+            Ok(v) => println!("MSE  = {v:.6}"),
+            Err(ImageDiffError::DimensionMismatch { expected, found }) => {
+                eprintln!("error: dimension mismatch ({expected} vs {found} bytes)");
+                process::exit(1);
+            }
+            Err(ImageDiffError::EmptyImage) => {
+                eprintln!("error: image is empty");
+                process::exit(1);
+            }
+        }
+    }
+
+    if cli.psnr {
+        match psnr(&pixels_a, &pixels_b) {
+            Ok(v) if v.is_infinite() => println!("PSNR = ∞  (identical images)"),
+            Ok(v) => println!("PSNR = {v:.4} dB"),
+            Err(ImageDiffError::DimensionMismatch { expected, found }) => {
+                eprintln!("error: dimension mismatch ({expected} vs {found} bytes)");
+                process::exit(1);
+            }
+            Err(ImageDiffError::EmptyImage) => {
+                eprintln!("error: image is empty");
+                process::exit(1);
+            }
+        }
+    }
 }
