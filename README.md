@@ -36,7 +36,7 @@ cargo insta test
 
 ## Phases
 
-- [x] Phase 1 MSE, PSNR, CLI, unit/property/snapshot tests, test on real dataset, memory-mapped I/O (libc mmap)
-- [ ] Phase 2 SIMD (x86-64)
+- [x] Phase 1 MSE, PSNR, CLI, unit/property/snapshot tests, test on real dataset (BSDS300), memory-mapped I/O (libc mmap)
+- [x] Phase 2 SIMD (x86-64: SSE2, AVX2, AVX-512BW)
 - [ ] Phase 3 multi-threading
 - [ ] Phase 4 WASM bundle
