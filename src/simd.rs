@@ -45,7 +45,6 @@ fn dispatch_inner(a: &[u8], b: &[u8]) -> f64 {
     }
 }
 
-
 #[cfg(target_arch = "x86_64")]
 fn mse_sse2_inner(a: &[u8], b: &[u8]) -> f64 {
     use std::arch::x86_64::*;
