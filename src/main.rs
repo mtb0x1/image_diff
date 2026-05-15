@@ -1,6 +1,6 @@
 use clap::Parser;
 use image::ImageReader;
-use image_diff::{mse, mse_similarity, psnr, psnr_similarity, ImageDiffError};
+use image_diff::{butteraugli, mse, mse_similarity, psnr, psnr_similarity};
 use libc::{mmap, munmap, MAP_PRIVATE, PROT_READ};
 use std::io::Cursor;
 use std::os::unix::io::AsRawFd;
@@ -16,6 +16,10 @@ struct Cli {
     mse: bool,
     #[arg(long)]
     psnr: bool,
+    #[arg(long)]
+    butteraugli: bool,
+    #[arg(long, default_value_t = 1.5)]
+    hf_asymmetry: f32,
 }
 
 // Memory-mapped file handle using raw libc mmap.
@@ -76,7 +80,7 @@ impl Drop for MmapFile {
     }
 }
 
-fn load_pixels(path: &PathBuf) -> Result<Vec<u8>, String> {
+fn load_pixels(path: &PathBuf) -> Result<(Vec<u8>, usize, usize), String> {
     let mmap = MmapFile::open(path)?;
     let img = ImageReader::new(Cursor::new(mmap.as_slice()))
         .with_guessed_format()
@@ -84,23 +88,25 @@ fn load_pixels(path: &PathBuf) -> Result<Vec<u8>, String> {
         .decode()
         .map_err(|e| format!("cannot decode {}: {e}", path.display()))?;
 
-    Ok(img.into_rgba8().into_raw())
+    let width = img.width() as usize;
+    let height = img.height() as usize;
+    Ok((img.into_rgba8().into_raw(), width, height))
 }
 
 fn main() {
     let cli = Cli::parse();
 
-    if !cli.mse && !cli.psnr {
-        eprintln!("error: specify at least one of --mse or --psnr");
+    if !cli.mse && !cli.psnr && !cli.butteraugli {
+        eprintln!("error: specify at least one of --mse, --psnr, or --butteraugli");
         process::exit(1);
     }
 
-    let pixels_a = load_pixels(&cli.image_a).unwrap_or_else(|e| {
+    let (pixels_a, width_a, height_a) = load_pixels(&cli.image_a).unwrap_or_else(|e| {
         eprintln!("error: {e}");
         process::exit(1);
     });
 
-    let pixels_b = load_pixels(&cli.image_b).unwrap_or_else(|e| {
+    let (pixels_b, _width_b, _height_b) = load_pixels(&cli.image_b).unwrap_or_else(|e| {
         eprintln!("error: {e}");
         process::exit(1);
     });
@@ -111,12 +117,8 @@ fn main() {
                 let sim = mse_similarity(v);
                 println!("MSE  = {:.6} (similarity: {:.4})", v, sim);
             }
-            Err(ImageDiffError::DimensionMismatch { expected, found }) => {
-                eprintln!("error: dimension mismatch ({expected} vs {found} bytes)");
-                process::exit(1);
-            }
-            Err(ImageDiffError::EmptyImage) => {
-                eprintln!("error: image is empty");
+            Err(e) => {
+                eprintln!("error: {e}");
                 process::exit(1);
             }
         }
@@ -131,12 +133,20 @@ fn main() {
                 let sim = psnr_similarity(v);
                 println!("PSNR = {:.4} dB (similarity: {:.4})", v, sim);
             }
-            Err(ImageDiffError::DimensionMismatch { expected, found }) => {
-                eprintln!("error: dimension mismatch ({expected} vs {found} bytes)");
+            Err(e) => {
+                eprintln!("error: {e}");
                 process::exit(1);
             }
-            Err(ImageDiffError::EmptyImage) => {
-                eprintln!("error: image is empty");
+        }
+    }
+
+    if cli.butteraugli {
+        match butteraugli(&pixels_a, &pixels_b, width_a, height_a, cli.hf_asymmetry) {
+            Ok((diffvalue, fuzzy)) => {
+                println!("Butteraugli = {:.9} (fuzzy class: {:.4})", diffvalue, fuzzy);
+            }
+            Err(e) => {
+                eprintln!("error: {e}");
                 process::exit(1);
             }
         }

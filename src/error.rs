@@ -3,6 +3,7 @@
 pub enum ImageDiffError {
     DimensionMismatch { expected: usize, found: usize },
     EmptyImage,
+    ButteraugliFailed,
 }
 
 impl std::fmt::Display for ImageDiffError {
@@ -13,6 +14,7 @@ impl std::fmt::Display for ImageDiffError {
                 "dimension mismatch: expected {expected} bytes, found {found}"
             ),
             Self::EmptyImage => write!(f, "image buffer is empty"),
+            Self::ButteraugliFailed => write!(f, "butteraugli comparison failed"),
         }
     }
 }

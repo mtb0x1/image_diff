@@ -600,6 +600,7 @@ dependencies = [
 name = "image_diff"
 version = "0.1.0"
 dependencies = [
+ "cc",
  "clap",
  "image",
  "insta",

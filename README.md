@@ -16,7 +16,9 @@ Both flags can be combined. At least one is required.
 
 **PSNR** — Peak Signal-to-Noise Ratio (dB). Higher is better. Infinite means identical.
 
-Both metrics operate on raw pixel bytes after decoding to RGBA8.  
+**[Butteraugli](https://github.com/google/butteraugli)** -- measuring perceived differences between images
+
+all operate on raw pixel bytes after decoding to RGBA8.  
 The layout (grayscale / RGB / RGBA) does not need to match the source format.
 
 ## Build
