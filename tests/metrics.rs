@@ -1,6 +1,6 @@
 #[cfg(test)]
 mod tests {
-    use image_diff::{mse, mse_scalar, psnr, ImageDiffError};
+    use image_diff::{ImageDiffError, mse, mse_scalar, psnr};
     use quickcheck::TestResult;
     use quickcheck_macros::quickcheck;
 

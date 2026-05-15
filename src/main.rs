@@ -1,7 +1,7 @@
 use clap::Parser;
 use image::ImageReader;
 use image_diff::{butteraugli, mse, mse_similarity, psnr, psnr_similarity};
-use libc::{mmap, munmap, MAP_PRIVATE, PROT_READ};
+use libc::{MAP_PRIVATE, PROT_READ, mmap, munmap};
 use std::io::Cursor;
 use std::os::unix::io::AsRawFd;
 use std::path::PathBuf;
